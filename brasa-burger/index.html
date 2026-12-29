@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Brasa Burger</title>
+<meta name="description" content="Hambúrguer na chapa, com cardápio e pedido pelo WhatsApp.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#17100c">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@400;600;700;800&display=swap">
+<link rel="stylesheet" href="../comum/base.css"><link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<a class="pula" href="#cardapio">Ir para o cardápio</a>
+<header class="topo">
+  <a class="marca" href="#inicio"><span data-cfg="nome">Brasa Burger</span></a>
+  <nav aria-label="Principal"><a href="#cardapio">Cardápio</a><a href="#entrega">Entrega</a><a href="#casa">A casa</a></nav>
+  <button class="ver-pedido" type="button" data-abrir-pedido>Pedido (<span data-qtd>0</span>)</button>
+</header>
+<main>
+<section class="pista" id="pista" aria-label="Lanche da casa">
+  <span id="inicio" class="ancora"></span>
+  <div class="palco" id="palco" data-fim="nao">
+    <canvas id="quadro" role="img" aria-label="Lanche sendo montado no prato, cercado de chamas"></canvas>
+    <div class="grade">
+      <div class="ficha">
+        <h1>Hambúrguer na chapa em <span data-cfg="cidade"></span></h1>
+        <p class="nome" id="nome">Brasa Completo</p>
+        <p class="frase" id="desc">Carne na chapa, cheddar, bacon crocante, tomate, cebola roxa e alface. Tudo montado na hora.</p>
+        <p class="rotulo">Montagem, de baixo para cima</p>
+        <ol class="ing" id="ing"></ol>
+        <div class="compra"><b class="preco" id="preco"></b><button class="botao" type="button" id="pedir">Pedir este lanche</button></div>
+        <a class="mais-lanches" href="#cardapio">Ver todos os lanches</a>
+      </div>
+    </div>
+    <span class="selo" aria-hidden="true">Pronto!</span>
+    <span class="dica" aria-hidden="true">Role para montar</span>
+  </div>
+</section>
+<section class="carta" id="cardapio"><h2>O que sai da chapa hoje</h2><div class="lista" data-cardapio></div></section>
+<section class="leva" id="entrega"><div><h2>A gente leva até você</h2><p>Escolha o bairro para ver a taxa e o prazo. Se preferir, passe aqui e leve quentinho.</p></div><div data-entrega></div></section>
+<section class="casa" id="casa">
+  <div><h2>Feito na hora, do jeito que você pede</h2>
+  <p>Cada lanche é montado depois do pedido: pão tostado na chapa, carne no ponto que você escolher e os ingredientes na ordem certa para chegar inteiro.</p>
+  <p>Quer tirar a cebola, dobrar a carne ou pôr um ovo? É só marcar na hora do pedido.</p></div>
+  <div class="horario"><h3>Quando abre</h3><p><span data-cfg="diasTexto"></span>, das <span data-cfg="abre"></span> às <span data-cfg="fecha"></span></p><p><span data-cfg="endereco"></span>, <span data-cfg="cidade"></span></p><p class="situacao" data-status></p></div>
+</section>
+</main>
+<footer><b data-cfg="nome"></b><span data-cfg="endereco"></span></footer>
+<script src="config.js"></script><script src="cardapio.js"></script><script src="ingredientes.js"></script><script src="pedido.js"></script><script src="hero.js"></script>
+</body>
+</html>
