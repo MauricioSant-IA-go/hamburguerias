@@ -26,5 +26,7 @@ window.CONFIG = {
     { codigo: "LEVAGRATIS", tipo: "entrega", minimo: 70, texto: "Entrega grátis neste pedido" }
   ],
   canal: "cardápio digital", // origem gravada em todo pedido (exigência fiscal 2027)
+  sistemaUrl: "https://mauriciosant-ia-go.github.io/sistema-hamburguerias/",
+  sistema: true,         // demonstração: o pedido entra no sistema da casa (sistema/)
   demo: true             // false tira o aviso de demonstração
 };

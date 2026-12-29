@@ -4,6 +4,8 @@
   const base = window.CONFIG, q = new URLSearchParams(base.demo ? location.search : ""); // só a demonstração aceita dados pelo link
   const limpo = (v, n) => (v || "").replace(/\s+/g, " ").trim().slice(0, n);
   const cfg = { ...base };
+  const sistema = !!(base.demo && base.sistema && window.Loja); // pedido entra no sistema da casa (painel), em vez de só ir ao WhatsApp
+  if (sistema) Loja.abre(cfg.nome);
   if (limpo(q.get("nome"), 40)) cfg.nome = limpo(q.get("nome"), 40);
   if (limpo(q.get("cidade"), 40)) { cfg.cidade = limpo(q.get("cidade"), 40); cfg.endereco = "Seu endereço aqui"; }
   if (q.get("zap")) cfg.whatsapp = q.get("zap");
@@ -144,7 +146,7 @@
     ver(); dLanche.showModal(); dLanche.scrollTop = 0;
   }
 
-  const ficha = { nome: "", end: "", ref: "", pag: "Pix", troco: "", cupom: "" };
+  const ficha = { nome: "", tel: "", end: "", ref: "", pag: "Pix", troco: "", cupom: "" };
   let avisoCupom = "";
   function usaCupom() {
     const c = ficha.cupom.trim().toUpperCase(); cupom = ""; avisoCupom = "";
@@ -165,7 +167,7 @@
         el("p", {}, "Escolha um lanche e ele aparece aqui."), el("button", { classe: "botao", type: "button", onclick: () => { dPedido.close(); $("#cardapio")?.scrollIntoView(); } }, "Ver cardápio")));
       return;
     }
-    const f = el("form", { classe: "corpo", onsubmit: (e) => { e.preventDefault(); if (!falta()) enviar(textoPedido()); } },
+    const f = el("form", { classe: "corpo", onsubmit: (e) => { e.preventDefault(); if (!falta()) { if (sistema) registrar(); else enviar(textoPedido()); } } },
       el("h2", {}, "Seu pedido"),
       el("ul", { classe: "itens" }, itens.map((i) => el("li", {}, el("div", {}, el("b", {}, nomeItem(i)), el("small", {}, infoItem(i))),
         contador(i.q, (d) => muda(i, d), nomeItem(i)), el("span", {}, fmt(i.q * unit(i)))))),
@@ -174,6 +176,7 @@
         BEBIDAS.map((b) => el("button", { type: "button", onclick: () => { adicionar({ bebida: b.id, q: 1 }); desenharPedido(); } }, `${b.nome}, ${fmt(b.preco)}`))),
       opcoes("Como você recebe", "entrega", [{ id: "entrega", nome: "Entrega", i: gratis() ? "grátis neste pedido" : BAIRROS.length ? "taxa pelo bairro" : `${fmt(cfg.taxa)}, ${cfg.tempo}` }, { id: "retirada", nome: "Retirada", i: "sem taxa" }], entrega, (o) => o.i, (v) => { entrega = v; desenharPedido(); }),
       campo("Seu nome", "nome", { required: true, autocomplete: "name", maxlength: "60" }),
+      sistema && campo("Seu WhatsApp, para avisar sobre o pedido", "tel", { required: true, type: "tel", inputmode: "tel", autocomplete: "tel", maxlength: "20", pattern: "(\\D*\\d){10,13}\\D*", placeholder: "Ex.: 13 99999 8888" }),
       entrega === "entrega" && BAIRROS.length > 0 && el("label", { classe: "campo" }, "Bairro", el("select", { required: true, onchange: (e) => { mudaLocal(e.target.value); desenharPedido(); } }, opcoesBairro())),
       entrega === "entrega" && campo(BAIRROS.length ? "Rua e número" : "Endereço de entrega", "end", { required: true, autocomplete: "street-address", maxlength: "160", placeholder: local === "outro" ? "Rua, número e bairro" : BAIRROS.length ? "Ex.: Rua das Flores, 120" : "Rua, número, bairro" }),
       entrega === "entrega" && campo("Complemento ou referência", "ref", { maxlength: "100", placeholder: "Ex.: apto 32, portão azul" }),
@@ -184,7 +187,7 @@
       el("dl", { classe: "contas" }, el("dt", {}, "Itens"), el("dd", {}, fmt(sub())), abatimento().valor > 0 && [el("dt", {}, abatimento().motivo), el("dd", {}, `− ${fmt(abatimento().valor)}`)], entrega === "entrega" && [el("dt", {}, "Entrega"), el("dd", {}, textoTaxa())],
         el("dt", { classe: "tot" }, "Total"), el("dd", { classe: "tot" }, fmt(total()))),
       falta() > 0 && el("p", { classe: "falta", role: "status" }, `Para entrega, o pedido mínimo é ${fmt(cfg.pedidoMinimo)}. Faltam ${fmt(falta())}.`),
-      el("button", { classe: "botao", type: "submit", disabled: falta() > 0 }, "Enviar pedido pelo WhatsApp"));
+      el("button", { classe: "botao", type: "submit", disabled: falta() > 0 }, sistema ? "Fazer pedido" : "Enviar pedido pelo WhatsApp"));
     dPedido.replaceChildren(fechar(dPedido), f);
   }
   function textoPedido() {
@@ -197,6 +200,29 @@
       `Pagamento: ${ficha.pag}${ficha.pag === "Dinheiro" && ficha.troco.trim() ? `, troco para R$ ${ficha.troco.trim()}` : ""}`);
     return l.join("\n");
   }
+  // Grava o pedido no sistema da casa: cada linha leva os dados fiscais e o pedido guarda o canal de origem
+  const dAcomp = janela("j-acomp", "Acompanhar pedido");
+  let atual = 0;
+  function registrar() {
+    const linhas = itens.map((i) => ({ q: i.q, nome: nomeItem(i), info: infoItem(i), valor: Math.round(i.q * unit(i) * 100) / 100, grupo: i.ac ? "Acompanhamentos" : i.bebida ? "Bebidas" : "Lanches", ...fiscalItem(i) }));
+    const o = Loja.novo({ canal: cfg.canal, nome: limpo(ficha.nome, 60), tel: ficha.tel.replace(/\D/g, ""), retirada: entrega !== "entrega", end: entrega === "entrega" ? `${limpo(ficha.end, 160)}${noBairro() ? `, ${local}` : ""}` : "",
+      ref: limpo(ficha.ref, 100), tempo: (noBairro() && noBairro().tempo) || cfg.tempo, itens: linhas, desconto: abatimento().valor, motivo: abatimento().motivo, taxa: taxa(), textoTaxa: textoTaxa(), gorjeta: 0,
+      total: total(), online: false, pag: `${ficha.pag}${ficha.pag === "Dinheiro" && ficha.troco.trim() ? `, troco para R$ ${ficha.troco.trim()}` : ""} na ${entrega === "entrega" ? "entrega" : "retirada"}`, texto: textoPedido() });
+    itens = []; salvar(); dPedido.close(); atual = o.num; desenhaAcomp(); dAcomp.showModal();
+  }
+  function desenhaAcomp() {
+    const o = Loja.achar(atual); if (!o) return;
+    const passos = [["pago", "Pedido recebido"], ["preparo", "Na chapa, em preparo"], ["saiu", o.retirada ? "Pronto para retirar" : "Saiu para entrega"], ["entregue", o.retirada ? "Retirado" : "Entregue"]], n = passos.findIndex((x) => x[0] === o.status);
+    dAcomp.replaceChildren(fechar(dAcomp), el("div", { classe: "corpo" }, el("h2", {}, `Pedido nº ${o.num}`),
+      o.status === "cancelado" ? el("p", { classe: "falta" }, "Pedido cancelado. Qualquer dúvida, fale com a casa.")
+        : el("ol", { classe: "passos" }, passos.map(([s, t], i) => el("li", { classe: i < n || o.status === "entregue" ? "ok" : i === n ? "atual" : "" }, el("b", {}, t), o.hist[s] && i <= n && el("small", {}, new Date(o.hist[s]).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }))))),
+      el("ul", { classe: "itens simples" }, o.itens.map((i) => el("li", {}, el("div", {}, el("b", {}, `${i.q}x ${i.nome}`), i.info && el("small", {}, i.info)), el("span", {}, fmt(i.valor))))),
+      el("dl", { classe: "contas" }, el("dt", { classe: "tot" }, "Total"), el("dd", { classe: "tot" }, fmt(o.total))),
+      el("div", { classe: "pares" }, el("button", { classe: "botao vazado", type: "button", onclick: () => enviar(o.texto) }, "Falar no WhatsApp"), el("a", { classe: "botao vazado", target: "_blank", href: `${cfg.sistemaUrl || "sistema/"}${cfg.sistemaUrl ? "" : "index.html"}?${new URLSearchParams({ nome: cfg.nome })}` }, "Ver o sistema da casa")),
+      el("p", { classe: "contem" }, "Demonstração: abra o sistema, mude a situação do pedido e veja esta tela mudar sozinha.")));
+  }
+  addEventListener("loja", () => { if (sistema && dAcomp.open) desenhaAcomp(); });
+
   // Com WhatsApp cadastrado abre a conversa; sem número, mostra como a mensagem chegaria.
   function enviar(texto) {
     if (cfg.whatsapp.length >= 12) { window.open(`https://wa.me/${cfg.whatsapp}?text=${encodeURIComponent(texto)}`, "_blank", "noopener"); return; }
@@ -230,7 +256,7 @@
         el("b", {}, a.nome), el("span", { classe: "preco" }, fmt(a.preco)), el("span", { classe: "mais", "aria-hidden": "true" }, "+")))))));
   });
   $$("[data-abrir-pedido]").forEach((n) => n.addEventListener("click", abrirPedido));
-  if (cfg.demo) document.body.append(el("p", { classe: "demo" }, "Site de demonstração. Preços, endereço e ilustrações são exemplos."));
+  if (cfg.demo) document.body.append(el("p", { classe: "demo" }, "Site de demonstração. Preços, endereço e ilustrações são exemplos.", sistema && [" ", el("a", { href: `${cfg.sistemaUrl || "sistema/"}${cfg.sistemaUrl ? "" : "index.html"}?${new URLSearchParams({ nome: cfg.nome })}`, target: "_blank" }, "Ver o sistema da casa")]));
   salvar();
-  window.Casa = { cfg, el, fmt, avisar, abrirLanche, adicionar, abrirPedido, fiscalItem };
+  window.Casa = { cfg, acompanhar: (n) => { atual = n; desenhaAcomp(); dAcomp.showModal(); }, el, fmt, avisar, abrirLanche, adicionar, abrirPedido, fiscalItem };
 })();
